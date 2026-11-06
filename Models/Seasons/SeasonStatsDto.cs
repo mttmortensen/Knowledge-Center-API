@@ -20,6 +20,8 @@ namespace Knowledge_Center_API.Models.Seasons
 
         public SeasonActivityTotalsDto Totals { get; set; } = new();
         public List<SeasonDomainStatsDto> ByDomain { get; set; } = new();
+        // Every Knowledge Node with scored work, highest score first. Keeps its
+        // old name because ended seasons store this DTO as JSON (StatsSnapshot).
         public List<SeasonNodeStatsDto> TopKnowledgeNodes { get; set; } = new();
 
         // Learn entries whose session isn't filed under a Knowledge Node.

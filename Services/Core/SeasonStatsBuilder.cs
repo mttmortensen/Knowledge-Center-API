@@ -8,8 +8,6 @@ namespace Knowledge_Center_API.Services.Core
      */
     public static class SeasonStatsBuilder
     {
-        public const int TopNodeCount = 5;
-
         public const string Outside = "Outside";
 
         public sealed record NodeActivity(
@@ -91,7 +89,6 @@ namespace Knowledge_Center_API.Services.Core
                     .OrderByDescending(n => n.Score)
                     .ThenByDescending(n => n.Logs)
                     .ThenBy(n => n.Title, StringComparer.OrdinalIgnoreCase)
-                    .Take(TopNodeCount)
                     .ToList(),
                 UnfiledLearnEntries = unfiledLearnEntries
             };

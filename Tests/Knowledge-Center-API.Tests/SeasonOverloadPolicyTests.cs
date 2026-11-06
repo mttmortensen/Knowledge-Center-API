@@ -233,7 +233,7 @@ namespace Knowledge_Center_API.Tests
         }
 
         [Fact]
-        public void Build_TopNodesAreTheHighestScoringFive()
+        public void Build_ListsEveryScoredNodeHighestFirst()
         {
             var nodes = Enumerable.Range(1, 8)
                 .Select(i => new SeasonStatsBuilder.NodeActivity(i, $"Node {i}", 1, "Rust", i, 0, 0, 0))
@@ -242,7 +242,7 @@ namespace Knowledge_Center_API.Tests
 
             var stats = SeasonStatsBuilder.Build(From, To, nodes, Members, 0, 0, 0);
 
-            Assert.Equal(new[] { 8, 7, 6, 5, 4 }, stats.TopKnowledgeNodes.Select(n => n.NodeId));
+            Assert.Equal(new[] { 8, 7, 6, 5, 4, 3, 2, 1 }, stats.TopKnowledgeNodes.Select(n => n.NodeId));
             Assert.All(stats.TopKnowledgeNodes, n => Assert.Equal("Focus", n.Role));
         }
     }
