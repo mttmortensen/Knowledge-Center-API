@@ -5,6 +5,7 @@ using Knowledge_Center_API.Models.Learn;
 using Knowledge_Center_API.Models.LogEntries;
 using Knowledge_Center_API.Models.Seasons;
 using Knowledge_Center_API.Models.TagEntries;
+using Knowledge_Center_API.Models.Tracking;
 using Knowledge_Center_API.Services.Core;
 
 namespace Knowledge_Center_API.DataAccess.Demo
@@ -20,6 +21,8 @@ namespace Knowledge_Center_API.DataAccess.Demo
         public static readonly List<LearnEntry> LearnEntries;
         public static readonly List<Season> Seasons;
         public static readonly Dictionary<int, List<SeasonDomain>> SeasonDomains;
+        public static readonly List<TrackingSession> TrackingSessions;
+        public static readonly List<TrackingCheckIn> TrackingCheckIns;
 
         static DemoData()
         {
@@ -283,6 +286,71 @@ namespace Knowledge_Center_API.DataAccess.Demo
                 season.PassiveCount = SeasonDomains[season.SeasonId].Count(m => m.Role == "Passive");
                 SeasonService.ApplyDerivedFields(season, today);
             }
+
+            // Tracking during the active season: daily tick-offs with some gaps
+            // on two Focus nodes, a Focus node from the other Focus domain and a
+            // Passive one, focus sessions on most ticked days, and a timer
+            // running now.
+            TrackingCheckIns = new List<TrackingCheckIn>();
+            TrackingSessions = new List<TrackingSession>();
+            int[] trackedNodeIds = { 17, 18, 13, 10 };
+            int trackingSessionId = 1;
+
+            for (int i = 0; i < trackedNodeIds.Length; i++)
+            {
+                var node = KnowledgeNodes.First(n => n.Id == trackedNodeIds[i]);
+                var domain = Domains.First(d => d.DomainId == node.DomainId);
+
+                for (int back = 18; back >= 1; back--)
+                {
+                    if ((back + i) % (i + 3) == 0) continue;
+                    if (i == 3 && back % 2 == 0) continue;
+
+                    var day = today.AddDays(-back);
+                    TrackingCheckIns.Add(new TrackingCheckIn
+                    {
+                        NodeId = node.Id,
+                        NodeTitle = node.Title,
+                        DomainId = domain.DomainId,
+                        DomainName = domain.DomainName,
+                        Day = day,
+                        CreatedAt = day.ToDateTime(new TimeOnly(20, 0))
+                    });
+
+                    if (back % 2 == 1 || i == 0)
+                    {
+                        var startedAt = day.ToDateTime(new TimeOnly(8 + i * 2, 30));
+                        int focused = (25 - (back % 4)) * 60;
+                        TrackingSessions.Add(new TrackingSession
+                        {
+                            SessionId = trackingSessionId++,
+                            NodeId = node.Id,
+                            NodeTitle = node.Title,
+                            DomainId = domain.DomainId,
+                            DomainName = domain.DomainName,
+                            Status = "Completed",
+                            PlannedMinutes = 25,
+                            StartedAt = startedAt,
+                            PausedSeconds = (25 * 60) - focused,
+                            EndedAt = startedAt.AddMinutes(25),
+                            FocusedSeconds = focused
+                        });
+                    }
+                }
+            }
+
+            var timerNode = KnowledgeNodes.First(n => n.Id == trackedNodeIds[0]);
+            TrackingSessions.Add(new TrackingSession
+            {
+                SessionId = trackingSessionId,
+                NodeId = timerNode.Id,
+                NodeTitle = timerNode.Title,
+                DomainId = timerNode.DomainId,
+                DomainName = Domains.First(d => d.DomainId == timerNode.DomainId).DomainName,
+                Status = "Running",
+                PlannedMinutes = 25,
+                StartedAt = now.AddMinutes(-10)
+            });
         }
     }
 }

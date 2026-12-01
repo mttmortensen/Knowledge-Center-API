@@ -11,7 +11,7 @@ namespace Knowledge_Center_API.Models.Seasons
         public DateTime From { get; set; }
         public DateTime To { get; set; }
 
-        // Days with any log, action or Learn entry.
+        // Days with any log, action, Learn entry, tick-off or completed focus session.
         public int ActiveDays { get; set; }
 
         // Share (0-100) of scored activity that landed in Focus domains. Learn
@@ -26,5 +26,8 @@ namespace Knowledge_Center_API.Models.Seasons
 
         // Learn entries whose session isn't filed under a Knowledge Node.
         public int UnfiledLearnEntries { get; set; }
+
+        // Focus timers and daily tick-offs, with per-node tracker details.
+        public SeasonTrackingDto Tracking { get; set; } = new();
     }
 }

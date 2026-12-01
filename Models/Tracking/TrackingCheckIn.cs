@@ -1,0 +1,16 @@
+namespace Knowledge_Center_API.Models.Tracking
+{
+    /*
+     * A Knowledge Node ticked off for a day.
+     */
+    public class TrackingCheckIn
+    {
+        public int NodeId { get; set; }
+        public string NodeTitle { get; set; }
+        public int DomainId { get; set; }
+        public string DomainName { get; set; }
+        public DateOnly Day { get; set; }
+        public string? Note { get; set; }
+        public DateTime CreatedAt { get; set; }
+    }
+}

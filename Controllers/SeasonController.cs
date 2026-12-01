@@ -298,6 +298,64 @@ namespace Knowledge_Center_API.Controllers
         public IActionResult RotateSeason(int id, [FromBody] SeasonReflectionDto? dto) =>
             RunLifecycle(id, () => _seasonService.RotateTo(id, dto?.Reflection));
 
+        /* ===================== TRACKING ===================== */
+
+        /// <summary>
+        /// Tracker details for one Knowledge Node over the season's window (start
+        /// to end, or now while active): its role in the season, tick-off days,
+        /// streaks, consistency, focus minutes, and its focus sessions. The
+        /// season's stats list the same summary, without sessions, for every
+        /// tracked node under Stats.Tracking.Nodes.
+        /// </summary>
+        /// <param name="id">The season ID.</param>
+        /// <param name="nodeId">The Knowledge Node ID.</param>
+        /// <response code="200">The node's tracking during the season.</response>
+        /// <response code="404">Season or Knowledge Node not found.</response>
+        /// <response code="409">The season hasn't started.</response>
+        [HttpGet("{id}/tracking/{nodeId}")]
+        public IActionResult GetNodeTracking(int id, int nodeId)
+        {
+            if (User.HasClaim("demo", "true"))
+            {
+                var demoSeason = DemoData.Seasons.FirstOrDefault(s => s.SeasonId == id);
+                if (demoSeason == null)
+                    return NotFound(new { message = $"Demo season with ID {id} not found." });
+                if (demoSeason.StartedAt == null)
+                    return Conflict(new { message = "This season hasn't started, so it has no tracking yet." });
+
+                DateTime from = demoSeason.StartedAt.Value;
+                DateTime to = demoSeason.EndedAt ?? AppClock.Now;
+                var members = DemoData.SeasonDomains.GetValueOrDefault(id, new List<SeasonDomain>());
+                var demo = DemoTracking.NodeSummary(nodeId, DateOnly.FromDateTime(from), DateOnly.FromDateTime(to), from, to, null);
+                if (demo == null)
+                    return NotFound(new { message = $"Demo Knowledge Node with ID {nodeId} not found." });
+
+                demo.Role = members.FirstOrDefault(m => m.DomainId == demo.DomainId)?.Role ?? SeasonStatsBuilder.Outside;
+                return Ok(demo);
+            }
+
+            try
+            {
+                var season = _seasonService.GetSeasonById(id);
+                if (season == null)
+                    return NotFound(new { message = $"Season with ID {id} not found." });
+
+                var summary = _seasonService.GetNodeTracking(id, nodeId);
+                if (summary == null)
+                    return NotFound(new { message = $"Knowledge Node with ID {nodeId} not found." });
+
+                return Ok(summary);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(new { message = ex.Message });
+            }
+        }
+
         /* ===================== HELPERS ===================== */
 
         private IActionResult RunLifecycle(int id, Func<bool> transition)
@@ -386,13 +444,16 @@ namespace Knowledge_Center_API.Controllers
                 .Concat(DemoData.Actions.Where(a => InWindow(a.CreatedAt)).Select(a => a.CreatedAt.Date))
                 .Concat(DemoData.Actions.Where(a => InWindow(a.CompletedAt)).Select(a => a.CompletedAt!.Value.Date))
                 .Concat(learnInWindow.Select(e => e.CreatedAt.Date))
+                .Concat(DemoTracking.TrackedDays(from, to))
                 .Distinct()
                 .Count();
 
-            return SeasonStatsBuilder.Build(
+            var stats = SeasonStatsBuilder.Build(
                 from, to, nodes, members, activeDays,
                 learnInWindow.Select(e => e.SessionId).Distinct().Count(),
                 learnInWindow.Count(e => sessionNodes.GetValueOrDefault(e.SessionId) == null));
+            stats.Tracking = DemoTracking.SeasonTracking(from, to, members);
+            return stats;
         }
     }
 }

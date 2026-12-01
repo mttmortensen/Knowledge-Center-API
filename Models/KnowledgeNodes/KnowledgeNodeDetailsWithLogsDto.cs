@@ -1,4 +1,5 @@
 ﻿using Knowledge_Center_API.Models.LogEntries;
+using Knowledge_Center_API.Models.Tracking;
 
 namespace Knowledge_Center_API.Models.KnowledgeNodes
 {
@@ -24,6 +25,9 @@ namespace Knowledge_Center_API.Models.KnowledgeNodes
         public DateTime? ArchivedAt { get; set; }
 
         public List<LogEntryDetailsInlineDto> Logs { get; set; }
+
+        // Tracking meta data: tick-off days, streaks and focus timers.
+        public KnowledgeNodeTicksDto Ticks { get; set; } = new();
 
     }
 }

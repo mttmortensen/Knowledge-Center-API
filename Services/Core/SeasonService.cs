@@ -22,10 +22,12 @@ namespace Knowledge_Center_API.Services.Core
         private const int MaxOverloadReasonLength = 2000;
 
         private readonly Database _database;
+        private readonly TrackingService _tracking;
 
-        public SeasonService(Database database)
+        public SeasonService(Database database, TrackingService tracking)
         {
             _database = database;
+            _tracking = tracking;
         }
 
         // Result of SetDomains: Warning is set when nothing was saved because the
@@ -363,10 +365,35 @@ namespace Knowledge_Center_API.Services.Core
             int activeDays = _database.ExecuteScalar<int>(SeasonQueries.CountActiveDays, WindowParams());
             var learn = _database.ExecuteQuery(SeasonQueries.GetLearnSummary, WindowParams())[0];
 
-            return SeasonStatsBuilder.Build(
+            var stats = SeasonStatsBuilder.Build(
                 from, to, nodes, season.Domains, activeDays,
                 Convert.ToInt32(learn["LearnSessions"]),
                 Convert.ToInt32(learn["UnfiledLearnEntries"]));
+            stats.Tracking = _tracking.GetSeasonTracking(from, to, season.Domains);
+            return stats;
+        }
+
+        /*
+         * One Knowledge Node's tracking over the season's window, with its
+         * sessions and its role in the season. Null when the season or node
+         * doesn't exist; throws (409) when the season hasn't started.
+         */
+        public Models.Tracking.TrackingNodeSummaryDto? GetNodeTracking(int seasonId, int nodeId)
+        {
+            var season = GetSeasonById(seasonId);
+            if (season == null) return null;
+
+            if (season.StartedAt == null)
+                throw new InvalidOperationException("This season hasn't started, so it has no tracking yet.");
+
+            DateTime from = season.StartedAt.Value;
+            DateTime to = season.EndedAt ?? AppClock.Now;
+            var roles = GetSeasonDomains(seasonId).ToDictionary(d => d.DomainId, d => d.Role);
+
+            var summary = _tracking.GetNodeSummary(nodeId, DateOnly.FromDateTime(from), DateOnly.FromDateTime(to), from, to, null);
+            if (summary != null)
+                summary.Role = roles.GetValueOrDefault(summary.DomainId, SeasonStatsBuilder.Outside);
+            return summary;
         }
 
         private SeasonStatsDto? GetStatsSnapshot(int seasonId)

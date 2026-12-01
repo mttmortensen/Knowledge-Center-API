@@ -176,6 +176,11 @@ namespace Knowledge_Center_API.DataAccess
                 SELECT ""CompletedAt""::date FROM ""Actions"" WHERE ""CompletedAt"" BETWEEN @From AND @To
                 UNION
                 SELECT ""CreatedAt""::date FROM ""LearnEntries"" WHERE ""CreatedAt"" BETWEEN @From AND @To
+                UNION
+                SELECT ""StartedAt""::date FROM ""TrackingSessions""
+                WHERE ""Status"" = 'Completed' AND ""StartedAt"" BETWEEN @From AND @To
+                UNION
+                SELECT ""Day"" FROM ""TrackingCheckIns"" WHERE ""Day"" BETWEEN @From::date AND @To::date
             ) AS ""Days"";
         ";
 

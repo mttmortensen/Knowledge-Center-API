@@ -21,9 +21,11 @@ namespace Knowledge_Center_API.Controllers
         private readonly LogEntryService _logEntryService;
         private readonly ActionService _actionService;
         private readonly DomainService _domainService;
+        private readonly TrackingService _trackingService;
 
-        public KnowledgeNodeController(KnowledgeNodeService knService, LogEntryService lgService, ActionService actionService, DomainService domainService)
+        public KnowledgeNodeController(KnowledgeNodeService knService, LogEntryService lgService, ActionService actionService, DomainService domainService, TrackingService trackingService)
         {
+            _trackingService = trackingService;
             _knowledgeNodeService = knService;
             _logEntryService = lgService;
             _actionService = actionService;
@@ -92,7 +94,8 @@ namespace Knowledge_Center_API.Controllers
                     Status = demoKN.Status,
                     CreatedAt = demoKN.CreatedAt,
                     LastUpdated = demoKN.LastUpdated,
-                    Logs = demoLogs
+                    Logs = demoLogs,
+                    Ticks = DemoTracking.NodeTicks(id)
                 });
             }
 
@@ -100,6 +103,7 @@ namespace Knowledge_Center_API.Controllers
             if (node == null)
                 return NotFound(new { message = $"Knowledge Node with ID {id} not found." });
 
+            node.Ticks = _trackingService.GetNodeTicks(id);
             return Ok(node);
         }
 
