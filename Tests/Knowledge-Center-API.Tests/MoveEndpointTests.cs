@@ -19,13 +19,9 @@ namespace Knowledge_Center_API.Tests
             TestDatabase.Reset();
         }
 
-        private readonly string _token = AuthSession.CreateSession("move-tests");
-
         public HttpClient CreateClient()
         {
-            var client = Factory.CreateClient();
-            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _token);
-            return client;
+            return Factory.CreateSignedInClient();
         }
 
         public void Dispose() => Factory.Dispose();

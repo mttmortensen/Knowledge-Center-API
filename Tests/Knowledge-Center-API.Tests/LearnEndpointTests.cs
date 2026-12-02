@@ -29,15 +29,9 @@ namespace Knowledge_Center_API.Tests
             LogId = TestDatabase.Scalar($@"INSERT INTO ""LogEntries"" (""NodeId"", ""EntryDate"", ""Title"", ""Content"") VALUES ({NodeId}, now(), 'Seeded log', 'Seeded log body') RETURNING ""LogId"";");
         }
 
-        // One session token for the whole class: AuthSession keeps one token per
-        // username, so creating another would invalidate clients already handed out.
-        private readonly string _token = AuthSession.CreateSession("learn-tests");
-
         public HttpClient CreateClient()
         {
-            var client = Factory.CreateClient();
-            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _token);
-            return client;
+            return Factory.CreateSignedInClient();
         }
 
         public void Dispose() => Factory.Dispose();
@@ -349,9 +343,7 @@ namespace Knowledge_Center_API.Tests
 
         public LearnDemoModeTests(TestApiFactory factory)
         {
-            _client = factory.CreateClient();
-            _client.DefaultRequestHeaders.Authorization =
-                new AuthenticationHeaderValue("Bearer", AuthHelper.GenerateDemoToken(TestApiFactory.JwtSecret));
+            _client = factory.CreateDemoClient();
         }
 
         [Fact]

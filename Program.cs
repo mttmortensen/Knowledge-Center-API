@@ -1,9 +1,10 @@
-﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
+﻿using Knowledge_Center_API.Services.Core;
+using Knowledge_Center_API.Services.Security;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.FileProviders;
-using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
-using System.Text;
 
 namespace Knowledge_Center_API
 {
@@ -11,7 +12,24 @@ namespace Knowledge_Center_API
     {
         public static void Main(string[] args)
         {
+            // `dotnet Knowledge-Center-API.dll setup-code [username]` prints a one-time code
+            // for enrolling a passkey (creating the user if needed). It's not a web request,
+            // so it's pulled out of args before the host sees them. See deploy/setup-code.sh.
+            string? setupCodeFor = null;
+            bool isSetupCode = args.Length > 0 && args[0] == "setup-code";
+            if (isSetupCode)
+            {
+                setupCodeFor = args.Length > 1 && !args[1].StartsWith("--") ? args[1] : null;
+                args = args.Skip(setupCodeFor is null ? 1 : 2).ToArray();
+            }
+
             var builder = WebApplication.CreateBuilder(args);
+
+            if (isSetupCode)
+            {
+                Environment.ExitCode = PrintSetupCode(builder.Configuration, setupCodeFor);
+                return;
+            }
 
             /* =======================================================
              * KESTREL CONFIGURATION
@@ -96,25 +114,64 @@ namespace Knowledge_Center_API
             });
 
             /* =======================================================
-             * JWT AUTHENTICATION
+             * SESSIONS (cookie) + PASSKEYS
+             * A session is an HttpOnly cookie, set once a passkey checks out
+             * (or demo mode starts). kc.mortensens.cc and api.mortensens.cc are
+             * the same site, so SameSite=Lax still sends it on the web app's
+             * fetches. The cookie is encrypted with Data Protection keys kept on
+             * disk (KC_KEYS_DIR), so restarts and deploys don't sign anyone out.
              * ======================================================= */
-            var jwtSecret = Environment.GetEnvironmentVariable("JWT_SECRET");
-            if (string.IsNullOrEmpty(jwtSecret))
-            {
-                throw new Exception("JWT_SECRET environment variable is not set.");
-            }
+            var keysDirectory = Environment.GetEnvironmentVariable("KC_KEYS_DIR")
+                ?? Path.Combine(AppContext.BaseDirectory, "keys");
+            builder.Services.AddDataProtection()
+                .SetApplicationName("Knowledge-Center-API")
+                .PersistKeysToFileSystem(new DirectoryInfo(keysDirectory));
 
-            builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-                .AddJwtBearer(options =>
+            builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+                .AddCookie(options =>
                 {
-                    options.TokenValidationParameters = new TokenValidationParameters
+                    options.Cookie.Name = "kc.session";
+                    options.Cookie.HttpOnly = true;
+                    options.Cookie.SameSite = SameSiteMode.Lax;
+                    options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+                    options.ExpireTimeSpan = TimeSpan.FromDays(180);
+                    options.SlidingExpiration = true;
+                    // An API answers 401/403 rather than redirecting to a login page.
+                    options.Events.OnRedirectToLogin = ctx => { ctx.Response.StatusCode = 401; return Task.CompletedTask; };
+                    options.Events.OnRedirectToAccessDenied = ctx => { ctx.Response.StatusCode = 403; return Task.CompletedTask; };
+                    // A session lasts only as long as the passkey that started it, so removing a
+                    // lost phone's passkey signs that phone out. Demo sessions have no passkey and
+                    // expire on their own; development sign-ins have none and only work in Development.
+                    options.Events.OnValidatePrincipal = ctx =>
                     {
-                        ValidateIssuerSigningKey = true,
-                        IssuerSigningKey = new SymmetricSecurityKey(Encoding.ASCII.GetBytes(jwtSecret)),
-                        ValidateIssuer = false,
-                        ValidateAudience = false
+                        var principal = ctx.Principal;
+                        bool valid;
+                        if (principal is null)
+                            valid = false;
+                        else if (principal.IsDemo())
+                            valid = true;
+                        else if (principal.PasskeyId() is { } passkeyId)
+                            valid = ctx.HttpContext.RequestServices.GetRequiredService<UserService>().PasskeyExists(passkeyId);
+                        else
+                            valid = ctx.HttpContext.RequestServices.GetRequiredService<IWebHostEnvironment>().IsDevelopment();
+
+                        if (!valid)
+                            ctx.RejectPrincipal();
+                        return Task.CompletedTask;
                     };
                 });
+
+            // Passkeys are bound to a domain (the relying party id) and the page origins allowed
+            // to use them. Defaults suit local development; production sets its own in
+            // appsettings.Production.json. Changing the RP id orphans every enrolled passkey.
+            builder.Services.AddFido2(options =>
+            {
+                options.RPID = builder.Configuration["Passkeys:RelyingPartyId"] ?? "localhost";
+                options.RPName = "Knowledge Center";
+                options.Origins = (builder.Configuration.GetSection("Passkeys:Origins").Get<string[]>()
+                    ?? ["http://localhost:5173"]).ToHashSet();
+            });
+            builder.Services.AddMemoryCache();
 
             /* =======================================================
              * CONTROLLERS & JSON OPTIONS
@@ -144,32 +201,6 @@ namespace Knowledge_Center_API
                 var xmlFile = $"{System.Reflection.Assembly.GetExecutingAssembly().GetName().Name}.xml";
                 var xmlPath = Path.Combine(AppContext.BaseDirectory, xmlFile);
                 options.IncludeXmlComments(xmlPath);
-
-                // Add JWT Auth to Swagger UI
-                options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
-                {
-                    Description = "JWT Authorization header using the Bearer scheme. Example: 'Bearer {token}'",
-                    Name = "Authorization",
-                    In = ParameterLocation.Header,
-                    Type = SecuritySchemeType.Http,
-                    Scheme = "bearer",
-                    BearerFormat = "JWT"
-                });
-
-                options.AddSecurityRequirement(new OpenApiSecurityRequirement
-                {
-                    {
-                        new OpenApiSecurityScheme
-                        {
-                            Reference = new OpenApiReference
-                            {
-                                Type = ReferenceType.SecurityScheme,
-                                Id = "Bearer"
-                            }
-                        },
-                        new string[] {}
-                    }
-                });
             });
 
             /* =======================================================
@@ -206,6 +237,8 @@ namespace Knowledge_Center_API
             {
                 c.SwaggerEndpoint("/kc/swagger/v1/swagger.json", "Knowledge Center API v1");
                 c.RoutePrefix = "swagger"; // Access at /kc/swagger
+                // Lets "Try it out" pass the CSRF guard below and carry the session cookie.
+                c.UseRequestInterceptor("(req) => { req.headers['X-KC'] = '1'; req.credentials = 'include'; return req; }");
             });
 
             /* =======================================================
@@ -213,6 +246,22 @@ namespace Knowledge_Center_API
              * ======================================================= */
             app.UseHttpsRedirection();
             app.UseCors(KCFrontendCors);
+
+            // CSRF guard: the session is a cookie, so a write must also carry X-KC, which a
+            // plain form or link can't send and a cross-origin script can't add without
+            // passing CORS. The web client sends it on every call.
+            app.Use(async (http, next) =>
+            {
+                if (!HttpMethods.IsGet(http.Request.Method) && !HttpMethods.IsHead(http.Request.Method)
+                    && !HttpMethods.IsOptions(http.Request.Method) && !http.Request.Headers.ContainsKey("X-KC"))
+                {
+                    http.Response.StatusCode = 400;
+                    await http.Response.WriteAsJsonAsync(new { message = "Missing the X-KC header." });
+                    return;
+                }
+                await next(http);
+            });
+
             app.UseAuthentication();
             app.UseAuthorization();
 
@@ -222,6 +271,43 @@ namespace Knowledge_Center_API
             app.MapControllers();
 
             app.Run();
+        }
+
+        /// <summary>
+        /// The setup-code command: prints a one-time code for enrolling a passkey. With no
+        /// username it uses the only user (creating "matt" if there are none).
+        /// </summary>
+        private static int PrintSetupCode(IConfiguration configuration, string? username)
+        {
+            var users = new UserService(new DataAccess.Database(configuration.GetConnectionString("DefaultConnection")));
+
+            Models.Auth.User? user;
+            if (username is not null)
+            {
+                user = users.GetUserByUsername(username);
+            }
+            else
+            {
+                var all = users.GetAllUsers();
+                if (all.Count > 1)
+                {
+                    Console.Error.WriteLine("There's more than one user; name one: setup-code <username>");
+                    Console.Error.WriteLine("Users: " + string.Join(", ", all.Select(u => u.Username)));
+                    return 1;
+                }
+                user = all.FirstOrDefault();
+                username = "matt";
+            }
+
+            if (user is null)
+            {
+                user = users.CreateUser(username);
+                Console.WriteLine($"Created user {user.Username} (id {user.Id}).");
+            }
+
+            var code = users.IssueSetupCode(user.Id);
+            Console.WriteLine($"Setup code for {user.Username}: {code}  (one use, expires in {UserService.SetupCodeLifetime.TotalHours:0} hours)");
+            return 0;
         }
     }
 }

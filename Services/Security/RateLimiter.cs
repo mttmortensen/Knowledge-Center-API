@@ -10,11 +10,12 @@ namespace Knowledge_Center_API.Services.Security
 {
     public static class RateLimiter
     {
-        // Format: routeKey = "POST:/api/login"
+        // Format: routeKey = "POST:/api/knowledge-nodes" (also matches deeper paths)
         // value = num of rate limits for that route
         private static readonly Dictionary<string, int> LimitsPerRoute = new()
         {
-            { "POST:/api/login", 5 },
+            // Sign-in, sign-up and demo: the only routes open without a session.
+            { "POST:/api/auth", 20 },
             { "POST:/api/knowledge-nodes", 20 },
             { "PUT:/api/knowledge-nodes", 20 },
             { "DELETE:/api/knowledge-nodes", 10 },

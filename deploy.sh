@@ -15,8 +15,8 @@ set -euo pipefail
 
 REPO_DIR="${REPO_DIR:-/home/matt/Knowledge-Center-API}"
 SERVICE="${SERVICE:-knowledge-center-api.service}"
-# The one endpoint that needs no auth. UsePathBase("/kc") is why the path is
-# prefixed, and the port matches the Kestrel binding in the unit file.
+# Starts a demo session, which needs no passkey or database. The path is /kc-prefixed
+# (UsePathBase), and the port matches the Kestrel binding in the unit file.
 HEALTH_URL="${HEALTH_URL:-http://localhost:5065/kc/api/auth/demo}"
 HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-30}"
 
@@ -47,7 +47,7 @@ sudo systemctl restart "$SERVICE"
 echo "==> Waiting for health check ($HEALTH_URL)"
 deadline=$((SECONDS + HEALTH_TIMEOUT))
 while [ "$SECONDS" -lt "$deadline" ]; do
-    code="$(curl -s -o /dev/null -w '%{http_code}' -X POST "$HEALTH_URL" || true)"
+    code="$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'X-KC: 1' "$HEALTH_URL" || true)"
     if [ "$code" = "200" ]; then
         echo "    OK (HTTP 200)"
         echo

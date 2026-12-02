@@ -4,7 +4,7 @@ The Knowledge Center API is a custom-built ASP.NET Core Web API for capturing, o
 
 ## 🚀 Features
 
-- **JWT Auth**: Secure authentication with JWT Bearer tokens
+- **Passkey Auth**: Passwordless sign-in with passkeys and a cookie session
 - **Log Entries**: Create, retrieve, tag, and analyze personal knowledge logs
 - **Tags**: Categorize logs with customizable tags
 - **Knowledge Nodes**: Link logs to specific knowledge categories
@@ -18,7 +18,7 @@ The Knowledge Center API is a custom-built ASP.NET Core Web API for capturing, o
 - **Language**: C#
 - **Framework**: ASP.NET Core 9
 - **Database**: SQL Server
-- **Auth**: JWT
+- **Auth**: Passkeys (Fido2.AspNet) + cookie sessions
 - **DI**: Built-in Dependency Injection
 - **Data Access**: Raw ADO.NET w/ strongly typed queries
 - **Docs**: Swagger auto-generated via annotations
@@ -72,7 +72,7 @@ The target must exist and not be archived (400 otherwise).
 - `PUT /api/actions/{id}/move` — Move an action to another Knowledge Node (`KnowledgeNodeId`)
 - `PUT /api/knowledge-nodes/{id}/move` — Move a Knowledge Node to another Domain (`DomainId`)
 
-> All endpoints require JWT unless in demo mode.
+> All endpoints need a signed-in session (a passkey sign-in or demo mode).
 
 ## 🧱 Architecture Style
 
@@ -81,11 +81,25 @@ Follows a **layered architecture**:
 - DTOs separate external contract from internal data shape
 - Query files keep SQL logic centralized
 
-## ✅ Auth Flow
+## ✅ Auth Flow (passkeys)
 
-1. `POST /api/auth/login` → returns JWT
-2. Store token in session/localStorage
-3. Attach `Authorization: Bearer <token>` to all future requests
+There are no passwords. Signing in is a passkey (Face ID, Windows Hello, a fingerprint, a security key), and the session is an HttpOnly cookie (`kc.session`, 180 days, sliding) that lasts only as long as the passkey that started it.
+
+1. `POST /api/auth/login/options` → `{ CeremonyId, Options }`; the browser runs `navigator.credentials.get(Options)`
+2. `POST /api/auth/login` with `{ CeremonyId, Credential }` → sets the cookie
+3. Every request after that sends the cookie (`credentials: "include"`), and every write also sends an `X-KC: 1` header (the CSRF guard)
+
+Enrolling a passkey is the same two steps on `/api/auth/register/options` and `/api/auth/register`, with a one-time setup code (or while signed in, to add a device). Signed in, `GET /api/auth/passkeys`, `DELETE /api/auth/passkeys/{id}` and `POST /api/auth/setup-code` manage your devices. `POST /api/auth/demo` starts a 30-minute demo session.
+
+**First passkey, or lost every device:** `./deploy/setup-code.sh` prints a setup code from the server (it runs `dotnet Knowledge-Center-API.dll setup-code [username]` on MRTN-LAPPS). Enter it at kc.mortensens.cc/login → "Use a setup code".
+
+**Configuration** (env vars in `kc-api.env` on the host):
+- `Passkeys__RelyingPartyId=kc.mortensens.cc` and `Passkeys__Origins__0=https://kc.mortensens.cc`. Passkeys are bound to the RP id; changing it orphans every enrolled passkey. The defaults (`localhost`, `http://localhost:5173`) are for development.
+- `KC_KEYS_DIR`: where the cookie encryption keys live. Keep it outside `bin/publish` and keep it across deploys, or everyone gets signed out.
+
+Schema: `SQL/add_passkeys.sql` (drops `Users.PasswordHash`; back up `kc_db` first).
+
+**Local development:** a passkey only works on the origin it was made for, so the web app's `vite dev` must point at a local API (`KC_API_PROXY_TARGET=http://localhost:5131`), not production. In Development, `POST /api/auth/dev-login` signs in without a passkey (it 404s in Production).
 
 ## 💡 Planned Enhancements
 
