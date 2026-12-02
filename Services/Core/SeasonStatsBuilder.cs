@@ -12,11 +12,13 @@ namespace Knowledge_Center_API.Services.Core
 
         public sealed record NodeActivity(
             int NodeId, string Title, int DomainId, string DomainName,
-            int Logs, int ActionsCreated, int ActionsCompleted, int LearnEntries);
+            int Logs, int ActionsCreated, int ActionsCompleted, int LearnEntries, int Ticks = 0);
 
         // Created actions are shown but not scored: writing a to-do isn't the work.
-        public static int Score(int logs, int actionsCompleted, int learnEntries) =>
-            logs + actionsCompleted + learnEntries;
+        // A Tick (a node ticked off for a day, by hand or by saving a focus timer)
+        // scores one, so a day's timers on a node count once.
+        public static int Score(int logs, int actionsCompleted, int learnEntries, int ticks = 0) =>
+            logs + actionsCompleted + learnEntries + ticks;
 
         public static SeasonStatsDto Build(
             DateTime from, DateTime to,
@@ -38,7 +40,8 @@ namespace Knowledge_Center_API.Services.Core
                 ActionsCreated = n.ActionsCreated,
                 ActionsCompleted = n.ActionsCompleted,
                 LearnEntries = n.LearnEntries,
-                Score = Score(n.Logs, n.ActionsCompleted, n.LearnEntries)
+                Ticks = n.Ticks,
+                Score = Score(n.Logs, n.ActionsCompleted, n.LearnEntries, n.Ticks)
             }).ToList();
 
             // Every season domain is listed, even with no activity: a Focus
@@ -59,6 +62,7 @@ namespace Knowledge_Center_API.Services.Core
                 domain.ActionsCreated += node.ActionsCreated;
                 domain.ActionsCompleted += node.ActionsCompleted;
                 domain.LearnEntries += node.LearnEntries;
+                domain.Ticks += node.Ticks;
                 domain.Score += node.Score;
             }
 
@@ -77,7 +81,8 @@ namespace Knowledge_Center_API.Services.Core
                     ActionsCreated = nodes.Sum(n => n.ActionsCreated),
                     ActionsCompleted = nodes.Sum(n => n.ActionsCompleted),
                     LearnSessions = learnSessions,
-                    LearnEntries = nodes.Sum(n => n.LearnEntries) + unfiledLearnEntries
+                    LearnEntries = nodes.Sum(n => n.LearnEntries) + unfiledLearnEntries,
+                    Ticks = nodes.Sum(n => n.Ticks)
                 },
                 ByDomain = byDomain.Values
                     .OrderBy(d => RoleRank(d.Role))

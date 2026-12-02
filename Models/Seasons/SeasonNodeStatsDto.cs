@@ -12,7 +12,9 @@ namespace Knowledge_Center_API.Models.Seasons
         public int ActionsCreated { get; set; }
         public int ActionsCompleted { get; set; }
         public int LearnEntries { get; set; }
-        // Logs + completed actions + Learn entries.
+        // Days this node was ticked off (Tracking).
+        public int Ticks { get; set; }
+        // Logs + completed actions + Learn entries + Ticks.
         public int Score { get; set; }
     }
 }

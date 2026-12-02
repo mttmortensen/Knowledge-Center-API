@@ -140,7 +140,8 @@ namespace Knowledge_Center_API.DataAccess
         /* ===================== STATS ===================== */
 
         // Activity per Knowledge Node in [@From, @To], with the node's current
-        // domain. Learn entries count toward the node their session is filed under.
+        // domain. Learn entries count toward the node their session is filed under;
+        // a Tick is a day the node was ticked off (one row per node and day).
         public static readonly string GetNodeActivity = @"
             WITH ""Activity"" AS (
                 SELECT ""NodeId"", 'Log' AS ""Kind"" FROM ""LogEntries""
@@ -155,12 +156,16 @@ namespace Knowledge_Center_API.DataAccess
                 SELECT s.""NodeId"", 'Learn' FROM ""LearnEntries"" e
                 JOIN ""LearnSessions"" s ON s.""SessionId"" = e.""SessionId""
                 WHERE s.""NodeId"" IS NOT NULL AND e.""CreatedAt"" BETWEEN @From AND @To
+                UNION ALL
+                SELECT ""NodeId"", 'Tick' FROM ""TrackingCheckIns""
+                WHERE ""Day"" BETWEEN @From::date AND @To::date
             )
             SELECT kn.""Id"" AS ""NodeId"", kn.""Title"", d.""DomainId"", d.""DomainName"",
                    COUNT(*) FILTER (WHERE a.""Kind"" = 'Log') AS ""Logs"",
                    COUNT(*) FILTER (WHERE a.""Kind"" = 'ActionCreated') AS ""ActionsCreated"",
                    COUNT(*) FILTER (WHERE a.""Kind"" = 'ActionCompleted') AS ""ActionsCompleted"",
-                   COUNT(*) FILTER (WHERE a.""Kind"" = 'Learn') AS ""LearnEntries""
+                   COUNT(*) FILTER (WHERE a.""Kind"" = 'Learn') AS ""LearnEntries"",
+                   COUNT(*) FILTER (WHERE a.""Kind"" = 'Tick') AS ""Ticks""
             FROM ""Activity"" a
             JOIN ""KnowledgeNodes"" kn ON kn.""Id"" = a.""NodeId""
             JOIN ""Domains"" d ON d.""DomainId"" = kn.""DomainId""

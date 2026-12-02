@@ -15,7 +15,7 @@ namespace Knowledge_Center_API.Models.Seasons
         public int ActiveDays { get; set; }
 
         // Share (0-100) of scored activity that landed in Focus domains. Learn
-        // entries in sessions without a Knowledge Node aren't scored.
+        // entries in sessions without a Knowledge Node aren't scored. Ticks are.
         public double FocusShare { get; set; }
 
         public SeasonActivityTotalsDto Totals { get; set; } = new();

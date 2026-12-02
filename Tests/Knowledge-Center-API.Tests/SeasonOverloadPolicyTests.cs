@@ -223,6 +223,26 @@ namespace Knowledge_Center_API.Tests
         }
 
         [Fact]
+        public void Build_ScoresTicks()
+        {
+            var nodes = new[]
+            {
+                new SeasonStatsBuilder.NodeActivity(10, "Ownership", 1, "Rust", 1, 0, 0, 0, Ticks: 3),
+                new SeasonStatsBuilder.NodeActivity(20, "Pin tumblers", 2, "Lockpicking", 0, 0, 0, 0, Ticks: 2),
+                new SeasonStatsBuilder.NodeActivity(30, "Threat models", 3, "Cybersecurity", 0, 0, 0, 0, Ticks: 4)
+            };
+
+            var stats = SeasonStatsBuilder.Build(From, To, nodes, Members, 0, 0, 0);
+
+            Assert.Equal(new[] { 10, 30, 20 }, stats.TopKnowledgeNodes.Select(n => n.NodeId));
+            Assert.Equal(4, stats.TopKnowledgeNodes.Single(n => n.NodeId == 10).Score);
+            Assert.Equal(3, stats.TopKnowledgeNodes.Single(n => n.NodeId == 10).Ticks);
+            Assert.Equal(2, stats.ByDomain.Single(d => d.DomainId == 2).Ticks);
+            Assert.Equal(9, stats.Totals.Ticks);
+            Assert.Equal(60.0, stats.FocusShare); // 6 of 10
+        }
+
+        [Fact]
         public void Build_FocusShareIsZeroWithNoActivity()
         {
             var stats = SeasonStatsBuilder.Build(From, To, Array.Empty<SeasonStatsBuilder.NodeActivity>(), Members, 0, 0, 0);

@@ -426,6 +426,7 @@ namespace Knowledge_Center_API.Controllers
 
             var sessionNodes = DemoData.LearnSessions.ToDictionary(s => s.SessionId, s => s.NodeId);
             var learnInWindow = DemoData.LearnEntries.Where(e => InWindow(e.CreatedAt)).ToList();
+            var ticksInWindow = DemoTracking.CheckIns(null, DateOnly.FromDateTime(from), DateOnly.FromDateTime(to));
 
             var nodes = DemoData.KnowledgeNodes
                 .Select(kn => new SeasonStatsBuilder.NodeActivity(
@@ -436,8 +437,9 @@ namespace Knowledge_Center_API.Controllers
                     DemoData.LogEntries.Count(l => l.NodeId == kn.Id && InWindow(l.EntryDate)),
                     DemoData.Actions.Count(a => a.KnowledgeNodeId == kn.Id && InWindow(a.CreatedAt)),
                     DemoData.Actions.Count(a => a.KnowledgeNodeId == kn.Id && InWindow(a.CompletedAt)),
-                    learnInWindow.Count(e => sessionNodes.GetValueOrDefault(e.SessionId) == kn.Id)))
-                .Where(n => n.Logs + n.ActionsCreated + n.ActionsCompleted + n.LearnEntries > 0)
+                    learnInWindow.Count(e => sessionNodes.GetValueOrDefault(e.SessionId) == kn.Id),
+                    ticksInWindow.Count(c => c.NodeId == kn.Id)))
+                .Where(n => n.Logs + n.ActionsCreated + n.ActionsCompleted + n.LearnEntries + n.Ticks > 0)
                 .ToList();
 
             int activeDays = DemoData.LogEntries.Where(l => InWindow(l.EntryDate)).Select(l => l.EntryDate.Date)

@@ -10,6 +10,7 @@ namespace Knowledge_Center_API.Models.Seasons
         public int ActionsCreated { get; set; }
         public int ActionsCompleted { get; set; }
         public int LearnEntries { get; set; }
+        public int Ticks { get; set; }
         public int Score { get; set; }
     }
 }

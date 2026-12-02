@@ -8,5 +8,7 @@ namespace Knowledge_Center_API.Models.Seasons
         // Sessions with at least one entry written during the season.
         public int LearnSessions { get; set; }
         public int LearnEntries { get; set; }
+        // Node-days ticked off (Tracking).
+        public int Ticks { get; set; }
     }
 }

@@ -359,7 +359,8 @@ namespace Knowledge_Center_API.Services.Core
                     Convert.ToInt32(row["Logs"]),
                     Convert.ToInt32(row["ActionsCreated"]),
                     Convert.ToInt32(row["ActionsCompleted"]),
-                    Convert.ToInt32(row["LearnEntries"])))
+                    Convert.ToInt32(row["LearnEntries"]),
+                    Convert.ToInt32(row["Ticks"])))
                 .ToList();
 
             int activeDays = _database.ExecuteScalar<int>(SeasonQueries.CountActiveDays, WindowParams());
