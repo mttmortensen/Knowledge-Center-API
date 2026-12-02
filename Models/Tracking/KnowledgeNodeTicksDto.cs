@@ -8,8 +8,11 @@ namespace Knowledge_Center_API.Models.Tracking
      */
     public class KnowledgeNodeTicksDto
     {
-        // Days the node was ticked off.
+        // Every Tick; a node can be ticked many times a day.
         public int Ticks { get; set; }
+        // Distinct days with a Tick.
+        public int TickDays { get; set; }
+        public int TicksToday { get; set; }
         public bool TickedToday { get; set; }
         public DateOnly? LastTick { get; set; }
         public int CurrentStreak { get; set; }

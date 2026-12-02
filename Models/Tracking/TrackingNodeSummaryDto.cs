@@ -18,6 +18,9 @@ namespace Knowledge_Center_API.Models.Tracking
         public DateOnly To { get; set; }
         public int DaysInRange { get; set; }
 
+        // Every Tick in the range; a node can be ticked many times a day.
+        public int Ticks { get; set; }
+        // Distinct days with a Tick.
         public int CheckInDays { get; set; }
         // Share (0-100) of DaysInRange the node was ticked off.
         public double Consistency { get; set; }

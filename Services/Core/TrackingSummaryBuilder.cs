@@ -87,7 +87,8 @@ namespace Knowledge_Center_API.Services.Core
             IEnumerable<DateOnly> checkInDays, IEnumerable<FocusSpan> completedSessions,
             string? role = null)
         {
-            var days = checkInDays.Where(d => d >= from && d <= to).Distinct().OrderBy(d => d).ToList();
+            var ticks = checkInDays.Where(d => d >= from && d <= to).ToList();
+            var days = ticks.Distinct().OrderBy(d => d).ToList();
             var sessions = completedSessions.ToList();
             var (current, longest) = Streaks(days, to);
             int daysInRange = Math.Max(1, to.DayNumber - from.DayNumber + 1);
@@ -102,6 +103,7 @@ namespace Knowledge_Center_API.Services.Core
                 From = from,
                 To = to,
                 DaysInRange = daysInRange,
+                Ticks = ticks.Count,
                 CheckInDays = days.Count,
                 Consistency = Math.Round(100.0 * days.Count / daysInRange, 1),
                 CheckInDates = days,
@@ -133,7 +135,7 @@ namespace Knowledge_Center_API.Services.Core
                     sessions.Where(s => s.Node.NodeId == n.NodeId),
                     RoleOf(n.DomainId)))
                 .OrderBy(n => RoleRank(n.Role!))
-                .ThenByDescending(n => n.CheckInDays)
+                .ThenByDescending(n => n.Ticks)
                 .ThenByDescending(n => n.FocusMinutes)
                 .ThenBy(n => n.NodeTitle, StringComparer.OrdinalIgnoreCase)
                 .ToList();
@@ -161,13 +163,17 @@ namespace Knowledge_Center_API.Services.Core
         public static KnowledgeNodeTicksDto BuildTicks(
             IEnumerable<DateOnly> checkInDays, int focusSessions, long focusSeconds, bool timerOpen, DateOnly today)
         {
-            var days = checkInDays.Distinct().ToList();
+            var ticks = checkInDays.ToList();
+            var days = ticks.Distinct().ToList();
             var (current, longest) = Streaks(days, today);
+            int ticksToday = ticks.Count(d => d == today);
 
             return new KnowledgeNodeTicksDto
             {
-                Ticks = days.Count,
-                TickedToday = days.Contains(today),
+                Ticks = ticks.Count,
+                TickDays = days.Count,
+                TicksToday = ticksToday,
+                TickedToday = ticksToday > 0,
                 LastTick = days.Count == 0 ? null : days.Max(),
                 CurrentStreak = current,
                 LongestStreak = longest,
@@ -196,7 +202,8 @@ namespace Knowledge_Center_API.Services.Core
             {
                 var entry = Entry(c.NodeId, c.NodeTitle, c.DomainId, c.DomainName);
                 entry.CheckedIn = true;
-                entry.CheckInNote = c.Note;
+                entry.Ticks += 1;
+                entry.CheckInNote ??= c.Note;
             }
 
             foreach (var group in sessions.GroupBy(s => s.Node.NodeId))

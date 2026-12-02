@@ -24,6 +24,8 @@ namespace Knowledge_Center_API.Models.Tracking
         public int DomainId { get; set; }
         public string DomainName { get; set; }
         public bool CheckedIn { get; set; }
+        // Ticks that day; a node can be ticked many times a day.
+        public int Ticks { get; set; }
         public string? CheckInNote { get; set; }
         public int FocusSessions { get; set; }
         public int FocusMinutes { get; set; }

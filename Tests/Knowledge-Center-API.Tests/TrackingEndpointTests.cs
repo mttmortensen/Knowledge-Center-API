@@ -85,7 +85,7 @@ namespace Knowledge_Center_API.Tests
                 SELECT COUNT(*) FROM ""U"";");
 
         private Task<HttpResponseMessage> Tick(int nodeId, DateOnly? day = null, string? note = null) =>
-            _client.PutAsJsonAsync($"/kc/api/tracking/check-ins/{nodeId}", new { Day = day, Note = note });
+            _client.PostAsJsonAsync($"/kc/api/tracking/check-ins/{nodeId}", new { Day = day, Note = note });
 
         /* ===================== TIMER ===================== */
 
@@ -240,20 +240,44 @@ namespace Knowledge_Center_API.Tests
         /* ===================== CHECK-INS ===================== */
 
         [DbFact]
-        public async Task CheckIn_TicksTodayAndIsIdempotent()
+        public async Task CheckIn_AddsATickEveryTime()
         {
             int node = SeedNode();
 
             var first = await Tick(node, note: "Finished the index chapter");
             var again = await Tick(node);
             var checkIns = await _client.GetFromJsonAsync<List<TrackingCheckIn>>($"/kc/api/tracking/check-ins?nodeId={node}");
+            var details = await _client.GetFromJsonAsync<KnowledgeNodeDetailsWithLogsDto>($"/kc/api/knowledge-nodes/{node}");
 
             Assert.Equal(HttpStatusCode.OK, first.StatusCode);
             Assert.Equal(HttpStatusCode.OK, again.StatusCode);
-            Assert.Single(checkIns!);
-            Assert.Equal(Today, checkIns![0].Day);
-            // Re-ticking without a note keeps the note.
-            Assert.Equal("Finished the index chapter", checkIns[0].Note);
+            Assert.Equal(2, checkIns!.Count);
+            Assert.All(checkIns, c => Assert.Equal(Today, c.Day));
+            Assert.Equal("Finished the index chapter", checkIns.Single(c => c.Note != null).Note);
+            Assert.Equal(2, details!.Ticks.Ticks);
+            Assert.Equal(1, details.Ticks.TickDays);
+            Assert.Equal(2, details.Ticks.TicksToday);
+
+            // Untick takes back one, the latest.
+            var undo = await _client.DeleteAsync($"/kc/api/tracking/check-ins/{node}");
+            var left = await _client.GetFromJsonAsync<List<TrackingCheckIn>>($"/kc/api/tracking/check-ins?nodeId={node}");
+            Assert.Equal(HttpStatusCode.NoContent, undo.StatusCode);
+            Assert.Equal("Finished the index chapter", Assert.Single(left!).Note);
+        }
+
+        [DbFact]
+        public async Task Stop_TicksEveryTimerThatDay()
+        {
+            int node = SeedNode();
+
+            for (int i = 0; i < 2; i++)
+            {
+                await Start(node, 5);
+                await Post("stop", new { CheckIn = true });
+            }
+            var checkIns = await _client.GetFromJsonAsync<List<TrackingCheckIn>>($"/kc/api/tracking/check-ins?nodeId={node}");
+
+            Assert.Equal(2, checkIns!.Count);
         }
 
         [DbFact]

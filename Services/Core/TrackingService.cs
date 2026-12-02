@@ -105,8 +105,8 @@ namespace Knowledge_Center_API.Services.Core
             return Transition(TrackingQueries.ResumeSession, parameters, open.SessionId);
         }
 
-        // Completes the open session, fixing its focused time. Optionally ticks
-        // the node off for today.
+        // Completes the open session, fixing its focused time. Optionally adds a
+        // Tick on the node for today.
         public TrackingSession StopTimer(TrackingTimerStopDto? dto)
         {
             FieldValidator.ValidateOptionalString(dto?.Note, "Note", MaxSessionNoteLength);
@@ -117,7 +117,7 @@ namespace Knowledge_Center_API.Services.Core
             var session = Close(open, "Completed", note);
 
             if (dto?.CheckIn == true)
-                UpsertCheckIn(open.NodeId, AppClock.Today, null);
+                InsertCheckIn(open.NodeId, AppClock.Today, null);
 
             return session;
         }
@@ -193,7 +193,8 @@ namespace Knowledge_Center_API.Services.Core
 
         /* ===================== CHECK-INS ===================== */
 
-        // Ticks a node off for a day (today by default). Returns null when the node doesn't exist.
+        // Adds a Tick on a node for a day (today by default); a node can be ticked
+        // many times a day. Returns null when the node doesn't exist.
         public TrackingCheckIn? CheckIn(int nodeId, TrackingCheckInDto? dto)
         {
             FieldValidator.ValidateId(nodeId, "Knowledge Node ID");
@@ -205,11 +206,11 @@ namespace Knowledge_Center_API.Services.Core
 
             if (RequireTrackableNode(nodeId) == null) return null;
 
-            UpsertCheckIn(nodeId, day, NullIfBlankString(dto?.Note));
-            return GetCheckIn(nodeId, day);
+            int checkInId = InsertCheckIn(nodeId, day, NullIfBlankString(dto?.Note));
+            return GetCheckIn(checkInId);
         }
 
-        // Unticks. False when that day wasn't ticked.
+        // Takes back the day's latest Tick. False when that day wasn't ticked.
         public bool RemoveCheckIn(int nodeId, DateOnly? day)
         {
             FieldValidator.ValidateId(nodeId, "Knowledge Node ID");
@@ -219,7 +220,7 @@ namespace Knowledge_Center_API.Services.Core
                 NodeIdParam(nodeId),
                 new NpgsqlParameter("@Day", NpgsqlDbType.Date) { Value = day ?? AppClock.Today }
             };
-            return _database.ExecuteNonQuery(TrackingQueries.DeleteCheckIn, parameters) > 0;
+            return _database.ExecuteNonQuery(TrackingQueries.DeleteLatestCheckIn, parameters) > 0;
         }
 
         public List<TrackingCheckIn> GetCheckIns(int? nodeId, DateOnly? from, DateOnly? to)
@@ -231,7 +232,7 @@ namespace Knowledge_Center_API.Services.Core
             return QueryCheckIns(nodeId, from, to);
         }
 
-        private void UpsertCheckIn(int nodeId, DateOnly day, string? note)
+        private int InsertCheckIn(int nodeId, DateOnly day, string? note)
         {
             var parameters = new List<NpgsqlParameter>
             {
@@ -240,15 +241,14 @@ namespace Knowledge_Center_API.Services.Core
                 new NpgsqlParameter("@Note", NpgsqlDbType.Varchar, MaxCheckInNoteLength) { Value = (object?)note ?? DBNull.Value },
                 NowParam()
             };
-            _database.ExecuteNonQuery(TrackingQueries.UpsertCheckIn, parameters);
+            return _database.ExecuteScalar<int>(TrackingQueries.InsertCheckIn, parameters);
         }
 
-        private TrackingCheckIn? GetCheckIn(int nodeId, DateOnly day)
+        private TrackingCheckIn? GetCheckIn(int checkInId)
         {
             var parameters = new List<NpgsqlParameter>
             {
-                NodeIdParam(nodeId),
-                new NpgsqlParameter("@Day", NpgsqlDbType.Date) { Value = day }
+                new NpgsqlParameter("@CheckInId", NpgsqlDbType.Integer) { Value = checkInId }
             };
             var rows = _database.ExecuteQuery(TrackingQueries.GetCheckIn, parameters);
             return rows.Count == 0 ? null : ConvertDBRowToCheckIn(rows[0]);
@@ -440,6 +440,7 @@ namespace Knowledge_Center_API.Services.Core
 
         private static TrackingCheckIn ConvertDBRowToCheckIn(Dictionary<string, object> row) => new()
         {
+            CheckInId = Convert.ToInt32(row["CheckInId"]),
             NodeId = Convert.ToInt32(row["NodeId"]),
             NodeTitle = row["NodeTitle"].ToString(),
             DomainId = Convert.ToInt32(row["DomainId"]),

@@ -5,6 +5,7 @@ namespace Knowledge_Center_API.Models.Tracking
      */
     public class TrackingCheckIn
     {
+        public int CheckInId { get; set; }
         public int NodeId { get; set; }
         public string NodeTitle { get; set; }
         public int DomainId { get; set; }

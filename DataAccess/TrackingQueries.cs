@@ -101,7 +101,7 @@ namespace Knowledge_Center_API.DataAccess
         /* ===================== CHECK-INS ===================== */
 
         private const string CheckInColumns = @"
-            c.""NodeId"", kn.""Title"" AS ""NodeTitle"", d.""DomainId"", d.""DomainName"",
+            c.""CheckInId"", c.""NodeId"", kn.""Title"" AS ""NodeTitle"", d.""DomainId"", d.""DomainName"",
             c.""Day"", c.""Note"", c.""CreatedAt""
         ";
 
@@ -111,24 +111,28 @@ namespace Knowledge_Center_API.DataAccess
             JOIN ""Domains"" d ON d.""DomainId"" = kn.""DomainId""
         ";
 
-        // Ticking an already-ticked day is fine; a new note replaces the old one,
-        // no note keeps it.
-        public static readonly string UpsertCheckIn = @"
+        // Every Tick is its own row: a node can be ticked off many times a day.
+        public static readonly string InsertCheckIn = @"
             INSERT INTO ""TrackingCheckIns"" (""NodeId"", ""Day"", ""Note"", ""CreatedAt"")
             VALUES (@NodeId, @Day, @Note, @Now)
-            ON CONFLICT (""NodeId"", ""Day"") DO UPDATE
-            SET ""Note"" = COALESCE(EXCLUDED.""Note"", ""TrackingCheckIns"".""Note"");
+            RETURNING ""CheckInId"";
         ";
 
         public static readonly string GetCheckIn = $@"
             SELECT {CheckInColumns}
             {CheckInFrom}
-            WHERE c.""NodeId"" = @NodeId AND c.""Day"" = @Day;
+            WHERE c.""CheckInId"" = @CheckInId;
         ";
 
-        public static readonly string DeleteCheckIn = @"
+        // Takes back the day's latest Tick on the node.
+        public static readonly string DeleteLatestCheckIn = @"
             DELETE FROM ""TrackingCheckIns""
-            WHERE ""NodeId"" = @NodeId AND ""Day"" = @Day;
+            WHERE ""CheckInId"" = (
+                SELECT ""CheckInId"" FROM ""TrackingCheckIns""
+                WHERE ""NodeId"" = @NodeId AND ""Day"" = @Day
+                ORDER BY ""CreatedAt"" DESC, ""CheckInId"" DESC
+                LIMIT 1
+            );
         ";
 
         // Every filter is optional. Newest day first.
@@ -138,7 +142,7 @@ namespace Knowledge_Center_API.DataAccess
             WHERE (@NodeId IS NULL OR c.""NodeId"" = @NodeId)
               AND (@From IS NULL OR c.""Day"" >= @From)
               AND (@To IS NULL OR c.""Day"" <= @To)
-            ORDER BY c.""Day"" DESC, kn.""Title"";
+            ORDER BY c.""Day"" DESC, c.""CreatedAt"" DESC, c.""CheckInId"" DESC;
         ";
     }
 }

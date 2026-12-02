@@ -166,14 +166,16 @@ namespace Knowledge_Center_API.Controllers
         }
 
         /// <summary>
-        /// Ticks a Knowledge Node off for a day: today, or an earlier Day. Ticking
-        /// an already-ticked day is fine; a note replaces the old one.
+        /// Adds a Tick on a Knowledge Node for a day: today, or an earlier Day. Every
+        /// call adds one, so a node can be ticked many times a day (PUT does the same,
+        /// for older clients).
         /// </summary>
         /// <param name="nodeId">The Knowledge Node ID.</param>
         /// <param name="dto">Optional Day (yyyy-MM-dd, not in the future) and note.</param>
         /// <response code="200">The tick-off.</response>
         /// <response code="400">Invalid input, a future day, or an archived node.</response>
         /// <response code="404">Knowledge Node not found.</response>
+        [HttpPost("check-ins/{nodeId}")]
         [HttpPut("check-ins/{nodeId}")]
         public IActionResult CheckIn(int nodeId, [FromBody] TrackingCheckInDto? dto)
         {
@@ -190,11 +192,11 @@ namespace Knowledge_Center_API.Controllers
         }
 
         /// <summary>
-        /// Unticks a Knowledge Node for a day (today by default).
+        /// Takes back a Knowledge Node's latest Tick on a day (today by default).
         /// </summary>
         /// <param name="nodeId">The Knowledge Node ID.</param>
         /// <param name="day">The day (yyyy-MM-dd). Defaults to today.</param>
-        /// <response code="204">Tick-off removed.</response>
+        /// <response code="204">One Tick removed.</response>
         /// <response code="404">That day wasn't ticked off.</response>
         [HttpDelete("check-ins/{nodeId}")]
         public IActionResult RemoveCheckIn(int nodeId, [FromQuery] DateOnly? day)
