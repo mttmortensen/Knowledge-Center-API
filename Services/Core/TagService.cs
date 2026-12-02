@@ -39,20 +39,17 @@ namespace Knowledge_Center_API.Services.Core
         }
 
         // Read
-        public List<Tags> GetAllTags()
+        public List<TagListItem> GetAllTags()
         {
-            List<Tags> tags = new List<Tags>();
-
-            // Execute the SELECT query to get all tags
+            // Every tag with how many log entries carry it
             var rawDBResults = _db.ExecuteQuery(TagQueries.GetAllTags, null);
 
-            // Map each row to a Tags object
-            foreach (var rawDBRow in rawDBResults)
+            return rawDBResults.Select(rawDBRow => new TagListItem
             {
-                tags.Add(ConvertDBRowToClassObj(rawDBRow));
-            }
-
-            return tags;
+                TagId = Convert.ToInt32(rawDBRow["TagId"]),
+                Name = rawDBRow["Name"].ToString(),
+                UsageCount = Convert.ToInt32(rawDBRow["UsageCount"])
+            }).ToList();
         }
 
         public Tags GetTagById(int tagId)

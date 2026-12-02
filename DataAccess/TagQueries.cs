@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -16,8 +16,13 @@ namespace Knowledge_Center_API.DataAccess
             RETURNING ""TagId"";
         ";
 
+        // Every tag with the number of log entries carrying it (0 for unused tags).
         public static readonly string GetAllTags = @"
-            SELECT * FROM ""Tags"";
+            SELECT t.""TagId"", t.""Name"", COUNT(lt.""LogId"") AS ""UsageCount""
+            FROM ""Tags"" t
+            LEFT JOIN ""LogEntryTags"" lt ON lt.""TagId"" = t.""TagId""
+            GROUP BY t.""TagId"", t.""Name""
+            ORDER BY t.""Name"";
         ";
 
         public static readonly string GetTagById = @"

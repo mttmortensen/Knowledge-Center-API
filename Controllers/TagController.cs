@@ -33,8 +33,13 @@ namespace Knowledge_Center_API.Controllers
             // Demo mode: Read-only
             if (User.HasClaim("demo", "true"))
             {
-                // Use in-memory demo data
-                return Ok(DemoData.Tags);
+                // Use in-memory demo data, counted against the demo log entries
+                return Ok(DemoData.Tags.Select(tag => new TagListItem
+                {
+                    TagId = tag.TagId,
+                    Name = tag.Name,
+                    UsageCount = DemoData.LogEntries.Count(log => log.Tags.Any(t => t.TagId == tag.TagId))
+                }).ToList());
             }
 
             var tags = _tagService.GetAllTags();
