@@ -117,7 +117,7 @@ namespace Knowledge_Center_API.Services.Core
             var session = Close(open, "Completed", note);
 
             if (dto?.CheckIn == true)
-                InsertCheckIn(open.NodeId, AppClock.Today, null);
+                InsertCheckIn(open.NodeId, AppClock.Today, null, open.SessionId);
 
             return session;
         }
@@ -180,6 +180,7 @@ namespace Knowledge_Center_API.Services.Core
         }
 
         // False when there's no such closed session. An open one throws: cancel it instead.
+        // The Tick the timer made when it was saved goes with it (ON DELETE CASCADE).
         public bool DeleteSession(int sessionId)
         {
             var session = GetSessionById(sessionId);
@@ -232,11 +233,13 @@ namespace Knowledge_Center_API.Services.Core
             return QueryCheckIns(nodeId, from, to);
         }
 
-        private int InsertCheckIn(int nodeId, DateOnly day, string? note)
+        // sessionId: the timer whose saving made this Tick; deleting that timer deletes it.
+        private int InsertCheckIn(int nodeId, DateOnly day, string? note, int? sessionId = null)
         {
             var parameters = new List<NpgsqlParameter>
             {
                 NodeIdParam(nodeId),
+                new NpgsqlParameter("@SessionId", NpgsqlDbType.Integer) { Value = (object?)sessionId ?? DBNull.Value },
                 new NpgsqlParameter("@Day", NpgsqlDbType.Date) { Value = day },
                 new NpgsqlParameter("@Note", NpgsqlDbType.Varchar, MaxCheckInNoteLength) { Value = (object?)note ?? DBNull.Value },
                 NowParam()
@@ -447,7 +450,8 @@ namespace Knowledge_Center_API.Services.Core
             DomainName = row["DomainName"].ToString(),
             Day = row["Day"] is DateOnly d ? d : DateOnly.FromDateTime(Convert.ToDateTime(row["Day"])),
             Note = row["Note"] == DBNull.Value ? null : row["Note"].ToString(),
-            CreatedAt = Convert.ToDateTime(row["CreatedAt"])
+            CreatedAt = Convert.ToDateTime(row["CreatedAt"]),
+            SessionId = row["SessionId"] == DBNull.Value ? null : Convert.ToInt32(row["SessionId"])
         };
     }
 }

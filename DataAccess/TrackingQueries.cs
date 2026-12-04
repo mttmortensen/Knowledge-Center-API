@@ -102,7 +102,7 @@ namespace Knowledge_Center_API.DataAccess
 
         private const string CheckInColumns = @"
             c.""CheckInId"", c.""NodeId"", kn.""Title"" AS ""NodeTitle"", d.""DomainId"", d.""DomainName"",
-            c.""Day"", c.""Note"", c.""CreatedAt""
+            c.""Day"", c.""Note"", c.""CreatedAt"", c.""SessionId""
         ";
 
         private const string CheckInFrom = @"
@@ -113,8 +113,8 @@ namespace Knowledge_Center_API.DataAccess
 
         // Every Tick is its own row: a node can be ticked off many times a day.
         public static readonly string InsertCheckIn = @"
-            INSERT INTO ""TrackingCheckIns"" (""NodeId"", ""Day"", ""Note"", ""CreatedAt"")
-            VALUES (@NodeId, @Day, @Note, @Now)
+            INSERT INTO ""TrackingCheckIns"" (""NodeId"", ""Day"", ""Note"", ""CreatedAt"", ""SessionId"")
+            VALUES (@NodeId, @Day, @Note, @Now, @SessionId)
             RETURNING ""CheckInId"";
         ";
 

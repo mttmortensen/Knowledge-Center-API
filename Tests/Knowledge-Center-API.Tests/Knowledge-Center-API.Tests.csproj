@@ -38,6 +38,7 @@
 		<None Include="..\..\SQL\add_season_stats_snapshot.sql" Link="SQL\add_season_stats_snapshot.sql" CopyToOutputDirectory="PreserveNewest" />
 		<None Include="..\..\SQL\create_tracking_tables.sql" Link="SQL\create_tracking_tables.sql" CopyToOutputDirectory="PreserveNewest" />
 		<None Include="..\..\SQL\allow_many_ticks_per_day.sql" Link="SQL\allow_many_ticks_per_day.sql" CopyToOutputDirectory="PreserveNewest" />
+		<None Include="..\..\SQL\link_ticks_to_timers.sql" Link="SQL\link_ticks_to_timers.sql" CopyToOutputDirectory="PreserveNewest" />
 		<None Include="..\..\SQL\add_passkeys.sql" Link="SQL\add_passkeys.sql" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 

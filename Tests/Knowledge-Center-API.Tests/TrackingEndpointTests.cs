@@ -222,6 +222,28 @@ namespace Knowledge_Center_API.Tests
         }
 
         [DbFact]
+        public async Task Sessions_DeletingATimerTakesItsTickWithIt()
+        {
+            int node = SeedNode();
+            var saved = await Start(node);
+            await Post("stop", new { CheckIn = true });
+            await Start(node);
+            await Post("stop", new { CheckIn = true });
+            (await Tick(node)).EnsureSuccessStatusCode();
+
+            var before = await _client.GetFromJsonAsync<List<TrackingCheckIn>>($"/kc/api/tracking/check-ins?nodeId={node}");
+            var delete = await _client.DeleteAsync($"/kc/api/tracking/sessions/{saved.SessionId}");
+            var after = await _client.GetFromJsonAsync<List<TrackingCheckIn>>($"/kc/api/tracking/check-ins?nodeId={node}");
+
+            Assert.Equal(3, before!.Count);
+            Assert.Single(before, c => c.SessionId == saved.SessionId);
+            Assert.Equal(HttpStatusCode.NoContent, delete.StatusCode);
+            Assert.Equal(2, after!.Count);
+            Assert.DoesNotContain(after, c => c.SessionId == saved.SessionId);
+            Assert.Single(after, c => c.SessionId == null);
+        }
+
+        [DbFact]
         public async Task Sessions_FiltersByStatusAndRejectsUnknownOnes()
         {
             int node = SeedNode();
